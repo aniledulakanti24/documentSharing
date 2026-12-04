@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Shared document</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  html, body { height: 100%; }
+  body { display: flex; flex-direction: column; }
+  .vbar { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--side); color: var(--side-ink); }
+  .vbar .t { font-weight: 600; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vbar .small { color: var(--side-ink-2); }
+  .vbar .btn { background: transparent; color: #fff; border-color: var(--side-2); }
+  .pager { font-size: 12.5px; color: var(--side-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #stage { flex: 1; display: flex; min-height: 0; background: var(--surface-3); }
+  #stage iframe, #stage .media { flex: 1; border: 0; width: 100%; height: 100%; background: var(--surface-2); }
+  #stage .media { display: flex; align-items: center; justify-content: center; overflow: auto; padding: 16px; position: relative; }
+  #stage img, #stage video { max-width: 100%; max-height: 100%; }
+  .center { flex: 1; display: grid; place-items: center; padding: 16px; overflow: auto; }
+  .pages { flex: 1; overflow-y: auto; padding: 20px 16px 40px; }
+  .page { position: relative; margin: 0 auto 16px; max-width: 900px; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.18); }
+  .page canvas { display: block; width: 100%; height: 100%; }
+  .wm { position: absolute; inset: 0; pointer-events: none; background-repeat: repeat; opacity: .9; }
+  .nda { max-height: 160px; overflow: auto; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); font-size: 13px; white-space: pre-wrap; margin-bottom: 10px; }
+  .no-print-note { display: none; }
+  .notice-ok { padding: 8px 10px; border-radius: 8px; background: var(--good-bg); color: var(--good); font-size: 13px; margin-bottom: 10px; }
+  body.protect .page, body.protect .media { user-select: none; -webkit-user-select: none; }
+  @media print { body.protect * { display: none !important; } }
+  .room { flex: 1; overflow-y: auto; padding: 28px 16px 48px; background: var(--bg); }
+  .room-inner { max-width: 960px; margin: 0 auto; }
+  .room-head { margin-bottom: 18px; }
+  .room-head h1 { font-size: 24px; font-weight: 700; margin-bottom: 6px; }
+  .room-head p { color: var(--ink-2); margin: 0 0 6px; max-width: 70ch; white-space: pre-wrap; }
+  .room-folder { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin: 18px 0 8px; }
+  .room-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+  .room-doc { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; text-align: left; padding: 14px; border-radius: var(--r);
+    border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; font: inherit; box-shadow: var(--shadow-1); }
+  .room-doc:hover { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-soft); }
+  .room-doc b { font-size: 14.5px; }
+  .room-type { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: var(--brand-soft); color: var(--brand-ink); }
+  .seen { color: var(--good); font-weight: 600; }
+  .vbar > div:first-of-type, #from { min-width: 0; }
+  #from { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .back-short { display: none; }
+  /* Phones: compact header, more room for the document, form near the top (above the keyboard). */
+  @media (max-width: 640px) {
+    .vbar { padding: 8px 10px; gap: 8px; }
+    .vbar .logo { display: none; }
+    .vbar .t { font-size: 14.5px; }
+    #back .back-long { display: none; }
+    #back .back-short { display: inline; }
+    #back { padding: 6px 10px; font-size: 18px; min-height: 36px; }
+    .pager { font-size: 12px; }
+    .pages { padding: 10px 6px 30px; }
+    .page { margin-bottom: 10px; }
+    .center { align-items: start; padding-top: 24px; }
+    .room { padding: 18px 12px 40px; }
+    .room-head h1 { font-size: 20px; }
+    .room-grid { grid-template-columns: 1fr; }
+  }
+  /* Branding: the sender's colour and logo */
+  .vbar .logo img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: #fff; }
+  .vbar .logo.has-img { background: #fff; padding: 2px; }
+
+  /* Ask a question */
+  .ask-btn { position: fixed; right: 16px; bottom: 16px; z-index: 30; box-shadow: var(--shadow-2); border-radius: 999px; padding: 10px 16px; }
+  .ask-btn .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); display: inline-block; }
+  .qa-panel { position: fixed; right: 16px; bottom: 70px; width: min(380px, calc(100vw - 32px)); max-height: min(70vh, 560px); z-index: 31;
+    display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow-2); }
+  .qa-panel header { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .qa-items { overflow-y: auto; padding: 10px 14px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .qa-item { font-size: 13.5px; }
+  .qa-item .q { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; }
+  .qa-item .a { margin-top: 6px; background: var(--brand-soft); color: var(--ink); border-radius: 10px; padding: 8px 10px; white-space: pre-wrap; }
+  .qa-item .meta { font-size: 11.5px; color: var(--ink-3); margin: 3px 2px 0; }
+  .qa-panel form { padding: 10px 14px 14px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .qa-panel textarea { min-height: 64px; }
+  @media (max-width: 640px) {
+    .qa-panel { left: 0; right: 0; bottom: 0; width: auto; max-height: 85vh; border-radius: 14px 14px 0 0; }
+    .ask-btn { right: 12px; bottom: 12px; }
+  }
+
+  /* Screenshot protection: no selecting, no printing, and the document is hidden whenever the
+     window isn't focused (screenshot tools usually take focus first). */
+  body.shield .page, body.shield .media, body.shield #stage { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  body.shield.veiled #stage > * { filter: blur(22px); transition: filter .05s; }
+  body.shield .veil-note { display: none; }
+  body.shield.veiled .veil-note { display: grid; position: fixed; inset: 56px 0 0; place-items: center; z-index: 20; pointer-events: none;
+    color: var(--ink); font-weight: 600; text-shadow: 0 1px 2px var(--surface); }
+  @media print { body.shield * { display: none !important; } }
+</style>
+</head>
+<body>
+<div class="vbar">
+  <button class="btn sm" id="back" hidden aria-label="Back to all documents"><span class="back-long">&larr; All documents</span><span class="back-short" aria-hidden="true">&larr;</span></button>
+  <span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M12 21V11"/><path d="M12 15c-4 0-6-2.5-6-6.5 3.5 0 6 2 6 6.5Z"/><path d="M12 12c0-4 2.5-6.5 6.5-6.5 0 4-2.5 6.5-6.5 6.5Z"/></svg></span>
+  <div style="min-width:0"><div class="t" id="title">Loading…</div><div class="small" id="from"></div></div>
+  <div class="grow"></div>
+  <span class="pager" id="pager" hidden></span>
+  <a class="btn sm" id="dl" hidden style="text-decoration:none">Download</a>
+</div>
+<div id="stage"><div class="center"><div class="muted">Loading…</div></div></div>
+<div class="veil-note" aria-hidden="true">Click here to keep reading</div>
+<button class="btn primary ask-btn" id="askBtn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg><span>Ask a question</span></button>
+<aside class="qa-panel" id="qaPanel" hidden aria-label="Questions">
+  <header><b class="grow">Questions</b><button class="btn sm ghost" id="qaClose" aria-label="Close">✕</button></header>
+  <div class="qa-items" id="qaItems"></div>
+  <form id="qaForm">
+    <textarea name="body" maxlength="2000" placeholder="Ask the sender anything about this document…" required></textarea>
+    <input name="email" type="email" placeholder="Your email (so they can reply)" hidden>
+    <label class="check small" id="qaPageWrap"><input type="checkbox" name="aboutPage" checked> <span id="qaPageLabel">About the page I'm on</span></label>
+    <div class="error" id="qaErr"></div>
+    <button class="btn primary">Send question</button>
+  </form>
+</aside>
+
+<script type="module">
+const token = location.pathname.split('/').pop();
+const stage = document.getElementById('stage');
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const HEARTBEAT_MS = 10000;
+const IDLE_MS = 2 * 60_000; // no mouse/keyboard/scroll/touch for 2 minutes = not reading
+const TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { return null; } })();
+let meta;
+
+function visitorId() {
+  try {
+    let id = localStorage.getItem('ut_visitor');
+    if (!id) { id = crypto.randomUUID(); localStorage.setItem('ut_visitor', id); }
+    return id;
+  } catch { return crypto.randomUUID(); }
+}
+function showMessage(msg) { stage.innerHTML = `<div class="center"><div class="card pad" style="max-width:420px;text-align:center">${esc(msg)}</div></div>`; }
+
+let room = null;     // {visit, documents, opened} when this link is a data room
+let current = null;  // tracker of the document on screen
+
+async function start() {
+  const r = await fetch(`/api/public/links/${encodeURIComponent(token)}`);
+  meta = await r.json().catch(() => ({}));
+  if (!r.ok) { document.getElementById('title').textContent = 'Not available'; return showMessage(meta.error || 'This link is not available.'); }
+  document.title = meta.title;
+  setHeader(meta.title, `${meta.kind === 'room' ? 'Data room · ' : ''}Shared by ${meta.sharedBy} · ${meta.orgName}`);
+  if (!meta.allowDownload) document.body.classList.add('protect');
+  applyBrand(meta.brand);
+  if (meta.screenshotProtect) enableShield();
+  if (meta.requirePassword || meta.requireEmail || meta.ndaText) showGate(); else open({});
+}
+function setHeader(title, from) {
+  document.getElementById('title').textContent = title;
+  document.getElementById('from').textContent = from;
+}
+
+// What the visitor already typed, kept while the form re-renders (never stored on disk).
+const gate = { name: '', email: '', password: '', nda: false, codeSent: false, info: '' };
+try { Object.assign(gate, JSON.parse(localStorage.getItem('ut_viewer') || '{}')); } catch { /* private mode */ }
+const rememberMe = () => { try { localStorage.setItem('ut_viewer', JSON.stringify({ name: gate.name, email: gate.email })); } catch { /* private mode */ } };
+// After a correct email code, the server gives this browser a token so the next visit skips the code.
+const tokenKey = (mail) => `ut_vt:${token}:${mail}`;
+const savedToken = (mail) => { try { return localStorage.getItem(tokenKey(mail)); } catch { return null; } };
+const saveToken = (mail, t) => { try { localStorage.setItem(tokenKey(mail), t); } catch { /* private mode */ } };
+
+// One form for every check the sender turned on: passcode, email (+ emailed code), terms.
+function showGate(error) {
+  const isRoom = meta.kind === 'room';
+  const what = isRoom
+    ? `the data room “${esc(meta.title)}” (${meta.documentCount} document${meta.documentCount === 1 ? '' : 's'})`
+    : `“${esc(meta.title)}”`;
+  const askCode = meta.verifyEmail && gate.codeSent;
+  const label = meta.verifyEmail && !gate.codeSent ? 'Continue' : isRoom ? 'Open data room' : 'View document';
+  stage.innerHTML = `<div class="center"><form class="card pad" style="width:100%;max-width:420px" id="gate" novalidate>
+    <h2 style="margin-bottom:6px">${meta.requirePassword ? `This ${isRoom ? 'data room' : 'document'} is protected` : 'Before you view'}</h2>
+    <p class="small muted" style="margin-top:0">${esc(meta.sharedBy)} shared ${what} with you.${meta.verifyEmail ? ' We\'ll email you a code to confirm it\'s you.' : ''}</p>
+    <p class="small muted perm-note">${meta.allowDownload ? 'You can download this.' : 'View only: downloading is turned off.'}${meta.screenshotProtect ? ' Screenshots and printing are blocked.' : ''}</p>
+    ${meta.requireName ? `<label class="field"><span>Your name</span><input name="name" required autocomplete="name" maxlength="100" value="${esc(gate.name)}" ${askCode ? 'readonly' : ''}></label>` : ''}
+    ${meta.requireEmail ? `<label class="field"><span>Your email</span><input type="email" name="email" required autocomplete="email" value="${esc(gate.email)}" ${askCode ? 'readonly' : ''}></label>` : ''}
+    ${meta.requirePassword ? `<label class="field"><span>Passcode</span><input type="password" name="password" required autocomplete="off" value="${esc(gate.password)}"></label>` : ''}
+    ${askCode ? `<div class="notice-ok">${esc(gate.info)}</div>
+      <label class="field"><span>6-digit code</span><input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>
+      <p class="small" style="margin-top:-6px"><a href="#" id="resend">Send a new code</a> · <a href="#" id="changeEmail">Use another email</a></p>` : ''}
+    ${meta.ndaText ? `<div class="small muted" style="margin-bottom:4px">Terms</div><div class="nda">${esc(meta.ndaText)}</div>
+      <label class="check"><input type="checkbox" name="nda" required ${gate.nda ? 'checked' : ''}> I agree to these terms</label>` : ''}
+    <div class="error" id="gErr">${esc(error || '')}</div>
+    <button class="btn primary" style="width:100%;justify-content:center">${label}</button></form></div>`;
+  const form = document.getElementById('gate');
+  (form.querySelector('[name=code]') || form.querySelector('input'))?.focus();
+  const remember = () => {
+    const f = new FormData(form);
+    gate.email = String(f.get('email') || '').trim(); gate.name = String(f.get('name') || gate.name || '').trim(); gate.password = String(f.get('password') || ''); gate.nda = !!f.get('nda');
+    return f;
+  };
+  document.getElementById('resend')?.addEventListener('click', (e) => { e.preventDefault(); remember(); requestCode(); });
+  document.getElementById('changeEmail')?.addEventListener('click', (e) => { e.preventDefault(); remember(); gate.codeSent = false; showGate(); });
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const f = remember();
+    if (meta.requireName && !gate.name) { document.getElementById('gErr').textContent = 'Please enter your name'; return; }
+    if (meta.requireEmail && !gate.email) { document.getElementById('gErr').textContent = 'Please enter your email'; return; }
+    if (meta.ndaText && !gate.nda) { document.getElementById('gErr').textContent = 'Please accept the terms to continue'; return; }
+    open({
+      name: gate.name || undefined, email: gate.email || undefined, password: gate.password || undefined, ndaAccepted: meta.ndaText ? true : undefined,
+      code: f.get('code') || undefined, verifyToken: (meta.verifyEmail && gate.email && savedToken(gate.email)) || undefined,
+    });
+  };
+}
+
+// Emails a 6-digit code to the address in the form.
+async function requestCode() {
+  const r = await fetch(`/api/public/links/${encodeURIComponent(token)}/email-code`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: gate.email, password: gate.password || undefined }),
+  });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok) { gate.codeSent = r.status === 429 && gate.codeSent; return showGate(s.error); }
+  gate.codeSent = true;
+  gate.info = `We emailed a 6-digit code to ${s.email}. It expires in 10 minutes.${s.devCode ? ` (Demo — no mail server: your code is ${s.devCode})` : ''}`;
+  showGate();
+}
+
+async function open(creds) {
+  const r = await fetch(`/api/public/links/${encodeURIComponent(token)}/sessions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ visitorId: visitorId(), tz: TZ, ...creds }),
+  });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    // Email must be proven and no code typed yet: send one now.
+    if (s.need === 'code' && !creds.code && !s.expired) return requestCode();
+    if (s.need === 'code' && s.expired) { gate.codeSent = false; }
+    if (s.need || document.getElementById('gate')) return showGate(s.error);
+    return showMessage(s.error || 'Could not open the document.');
+  }
+  if (s.verifyToken && s.viewerEmail) saveToken(s.viewerEmail, s.verifyToken);
+  if (gate.name || gate.email) rememberMe();
+  if (s.kind === 'room') {
+    room = { visit: s, documents: s.documents, opened: new Set() };
+    return showRoom();
+  }
+  showDocument({ sessionId: s.sessionId, key: s.key, viewerEmail: s.viewerEmail, viewerName: s.viewerName }, { mimeType: meta.mimeType, title: meta.title, fileName: meta.fileName });
+}
+
+// ── Data room: index of documents, grouped by folder ──
+const TYPE = (m = '') => (m === 'application/pdf' ? 'PDF' : m.startsWith('image/') ? 'Image' : m.startsWith('video/') ? 'Video'
+  : m.startsWith('audio/') ? 'Audio' : m.startsWith('text/') ? 'Text' : 'File');
+const SIZE = (b) => (b > 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
+function showRoom() {
+  closeCurrent();
+  document.getElementById('pager').hidden = true;
+  document.getElementById('dl').hidden = true;
+  document.getElementById('back').hidden = true;
+  setHeader(meta.title, `Data room · Shared by ${meta.sharedBy} · ${meta.orgName}`);
+  const groups = new Map();
+  for (const d of room.documents) {
+    const k = d.folder || '';
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(d);
+  }
+  const n = room.documents.length;
+  stage.innerHTML = `<div class="room"><div class="room-inner">
+    <div class="room-head"><h1>${esc(meta.title)}</h1>${meta.description ? `<p>${esc(meta.description)}</p>` : ''}
+      <span class="small muted">${n} document${n === 1 ? '' : 's'} · shared by ${esc(meta.sharedBy)}</span></div>
+    ${n ? [...groups].map(([folder, docs]) => `<section><h3 class="room-folder">${esc(folder || 'Documents')}</h3>
+      <div class="room-grid">${docs.map((d) => `<button class="room-doc" data-id="${d.id}">
+        <span class="room-type">${TYPE(d.mimeType)}</span>
+        <b>${esc(d.title)}</b>
+        <span class="small muted">${[d.pageCount ? `${d.pageCount} pages` : '', SIZE(d.sizeBytes)].filter(Boolean).join(' · ')}${room.opened.has(d.id) ? ' · <span class="seen">Viewed</span>' : ''}</span>
+      </button>`).join('')}</div></section>`).join('') : '<div class="card pad">This data room is empty.</div>'}
+  </div></div>`;
+  stage.querySelectorAll('.room-doc').forEach((btn) => { btn.onclick = () => openRoomDoc(Number(btn.dataset.id), true); });
+}
+
+async function openRoomDoc(id, push) {
+  const d = room.documents.find((x) => x.id === id);
+  if (!d) return;
+  const r = await fetch(`/api/public/room-visits/${room.visit.roomVisitId}/documents/${id}/sessions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: room.visit.key, tz: TZ }),
+  });
+  const s = await r.json().catch(() => ({}));
+  if (!r.ok) { showMessage(s.error || 'Could not open this document.'); document.getElementById('back').hidden = false; return; }
+  room.opened.add(id);
+  if (push) try { history.pushState({ doc: id }, ''); } catch { /* ignore */ }
+  setHeader(d.title, `${meta.title} · data room`);
+  document.getElementById('back').hidden = false;
+  showDocument({ sessionId: s.sessionId, key: s.key, viewerEmail: room.visit.viewerEmail, viewerName: room.visit.viewerName }, d);
+}
+document.getElementById('back').onclick = () => { if (history.state && history.state.doc) history.back(); else showRoom(); };
+window.addEventListener('popstate', () => { if (room) showRoom(); });
+
+function closeCurrent() { if (current) { current.stop(); current = null; } setupQa(null); }
+
+// Shows one document (single-document link, or a document inside a data room) and tracks it.
+async function showDocument(s, doc) {
+  closeCurrent();
+  const src = `/api/public/links/${encodeURIComponent(token)}/file?session=${s.sessionId}&key=${encodeURIComponent(s.key)}`;
+  const dl = document.getElementById('dl');
+  if (meta.allowDownload) { dl.href = `${src}&download=1`; dl.hidden = false; } else dl.hidden = true;
+  document.getElementById('pager').hidden = true;
+  const wm = meta.watermark ? watermarkImage(s.viewerEmail, s.viewerName) : null;
+  const tracker = track(s);
+  current = tracker;
+  setupQa(meta.allowQuestions ? { ...s, tracker } : null);
+  shieldSession = s;
+  const m = doc.mimeType || '';
+  if (m === 'application/pdf') {
+    try { await renderPdf(src, wm, tracker); return; } catch (err) { console.warn('PDF.js could not render, falling back', err); }
+    if (current !== tracker) return;
+    stage.innerHTML = `<iframe src="${src}#toolbar=${meta.allowDownload ? 1 : 0}" title="${esc(doc.title)}"></iframe>`;
+    tracker.setPageCount(1);
+    return;
+  }
+  tracker.setPageCount(1);
+  const overlay = wm ? `<div class="wm" style="background-image:url(${wm})"></div>` : '';
+  if (m.startsWith('text/')) stage.innerHTML = `<iframe src="${src}" title="${esc(doc.title)}"></iframe>`;
+  else if (m.startsWith('image/') && !m.includes('svg')) stage.innerHTML = `<div class="media"><img src="${src}" alt="${esc(doc.title)}">${overlay}</div>`;
+  else if (m.startsWith('video/')) stage.innerHTML = `<div class="media"><video src="${src}" controls></video>${overlay}</div>`;
+  else if (m.startsWith('audio/')) stage.innerHTML = `<div class="media"><audio src="${src}" controls></audio></div>`;
+  else showMessage(`${doc.previewNote || `This file type (${doc.fileName}) cannot be previewed in the browser.`}${meta.allowDownload ? ' Use Download to open it.' : ''}`);
+}
+
+// Renders each page with PDF.js so we know which page is on screen.
+async function renderPdf(src, wm, tracker) {
+  const pdfjs = await import('/vendor/pdfjs/pdf.min.mjs');
+  pdfjs.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.mjs';
+  const pdf = await pdfjs.getDocument({ url: src, isEvalSupported: false, enableXfa: false }).promise;
+  if (current !== tracker) return;
+  const n = pdf.numPages;
+  tracker.setPageCount(n);
+  const first = await pdf.getPage(1);
+  const vp1 = first.getViewport({ scale: 1 });
+  stage.innerHTML = `<div class="pages" id="pages">${Array.from({ length: n }, (_, i) =>
+    `<div class="page" data-page="${i + 1}" style="aspect-ratio:${vp1.width}/${vp1.height}"><canvas></canvas>${wm ? `<div class="wm" style="background-image:url(${wm})"></div>` : ''}</div>`).join('')}</div>`;
+  const pages = [...stage.querySelectorAll('.page')];
+  if (!meta.allowDownload) stage.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const rendered = new Set();
+  async function draw(el) {
+    const no = Number(el.dataset.page);
+    if (rendered.has(no)) return;
+    rendered.add(no);
+    const page = no === 1 ? first : await pdf.getPage(no);
+    const base = page.getViewport({ scale: 1 });
+    el.style.aspectRatio = `${base.width}/${base.height}`;
+    const scale = (el.clientWidth * (window.devicePixelRatio || 1)) / base.width;
+    const vp = page.getViewport({ scale });
+    const canvas = el.querySelector('canvas');
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+  }
+
+  // Track how much of each page is on screen; the most visible one is "the current page".
+  const ratios = new Map();
+  const pager = document.getElementById('pager');
+  pager.hidden = false;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const no = Number(e.target.dataset.page);
+      ratios.set(no, e.intersectionRatio);
+      if (e.isIntersecting) draw(e.target);
+    }
+    let best = 1, bestR = -1;
+    for (const [no, r] of ratios) if (r > bestR) { best = no; bestR = r; }
+    tracker.setPage(best);
+    pager.textContent = `Page ${best} / ${n}`;
+  }, { root: document.getElementById('pages'), threshold: [0, 0.1, 0.25, 0.5, 0.75, 1], rootMargin: '200px 0px' });
+  pages.forEach((p) => io.observe(p));
+  draw(pages[0]);
+  pager.textContent = `Page 1 / ${n}`;
+}
+
+// Tiled, semi-transparent text with the viewer's identity, drawn on every page.
+function watermarkImage(viewerEmail, viewerName) {
+  const c = document.createElement('canvas');
+  c.width = 360; c.height = 220;
+  const g = c.getContext('2d');
+  g.translate(180, 110); g.rotate(-Math.PI / 7);
+  g.font = '600 15px Inter, Segoe UI, sans-serif';
+  g.fillStyle = 'rgba(120, 120, 120, 0.22)';
+  g.textAlign = 'center';
+  g.fillText(viewerName && viewerEmail ? `${viewerName} · ${viewerEmail}` : viewerName || viewerEmail || 'Confidential', 0, -8);
+  g.font = '12px Inter, Segoe UI, sans-serif';
+  g.fillText(`${new Date().toLocaleString()} · ${meta.orgName}`, 0, 12);
+  return c.toDataURL('image/png');
+}
+
+// Counts visible time (and time per page) and pings the server every 10 s,
+// so the sender sees "viewing now", total time and page-by-page time.
+function track(s) {
+  const url = `/api/public/sessions/${s.sessionId}/heartbeat`;
+  let page = 1, pageCount = null, ended = false;
+  let pendingMs = 0, pageMs = {}, lastTick = Date.now(), lastSent = 0, pageTimer = null;
+  const visible = () => document.visibilityState === 'visible';
+
+  // Idle detection: a tab left open while the person walked away is not reading time.
+  // Time only counts while there was input in the last IDLE_MS, a video/audio is playing,
+  // or the person is working inside an embedded viewer (an iframe has focus).
+  let lastInput = Date.now(), wasIdle = false;
+  const mediaPlaying = () => [...document.querySelectorAll('video, audio')].some((m) => !m.paused && !m.ended);
+  const inEmbeddedViewer = () => document.hasFocus() && document.activeElement && document.activeElement.tagName === 'IFRAME';
+  const idle = () => Date.now() - lastInput > IDLE_MS && !mediaPlaying() && !inEmbeddedViewer();
+  const active = () => visible() && !idle();
+  const onInput = () => {
+    lastInput = Date.now();
+    if (wasIdle && !ended) { wasIdle = false; lastTick = Date.now(); send(); } // back: show as viewing again right away
+  };
+  const INPUT_EVENTS = ['mousemove', 'pointerdown', 'keydown', 'wheel', 'scroll', 'touchstart', 'focus'];
+  INPUT_EVENTS.forEach((ev) => window.addEventListener(ev, onInput, { capture: true, passive: true }));
+
+  function tick() {
+    const nowMs = Date.now();
+    const delta = Math.min(2000, nowMs - lastTick); // a throttled/background tab never earns big jumps
+    lastTick = nowMs;
+    if (ended) return;
+    if (visible() && idle() && !wasIdle) { wasIdle = true; send(); } // went idle: drop out of "viewing now"
+    if (!active()) return;
+    pendingMs += delta;
+    pageMs[page] = (pageMs[page] || 0) + delta;
+  }
+  function payload(extra = {}) {
+    tick();
+    const seconds = Math.floor(pendingMs / 1000);
+    pendingMs -= seconds * 1000;
+    const pages = {};
+    for (const [p, ms] of Object.entries(pageMs)) { const sec = ms / 1000; if (sec >= 0.5) pages[p] = Math.round(sec * 10) / 10; }
+    pageMs = {};
+    lastSent = Date.now();
+    return JSON.stringify({ key: s.key, seconds, visible: active(), pages, pageCount, currentPage: page, ...extra });
+  }
+  function send(extra, beacon) {
+    const body = payload(extra);
+    if (beacon && navigator.sendBeacon) navigator.sendBeacon(url, new Blob([body], { type: 'text/plain' }));
+    else fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {});
+  }
+  const ticker = setInterval(tick, 1000);
+  const timer = setInterval(() => send(), HEARTBEAT_MS);
+  const onVisibility = () => {
+    if (ended) return;
+    lastTick = Date.now();
+    send(visible() ? {} : { visible: false }, !visible());
+  };
+  const finish = (beacon) => {
+    if (ended) return;
+    send({ visible: false, ended: true }, beacon);
+    ended = true; clearInterval(ticker); clearInterval(timer); clearTimeout(pageTimer);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('pagehide', onPagehide);
+    INPUT_EVENTS.forEach((ev) => window.removeEventListener(ev, onInput, { capture: true }));
+  };
+  const onPagehide = () => finish(true);
+  document.addEventListener('visibilitychange', onVisibility);
+  window.addEventListener('pagehide', onPagehide);
+  return {
+    // Page changes reach the sender's live view within ~3 s (throttled), not only at the 10 s ping.
+    setPage(p) {
+      if (ended || p === page) return;
+      tick(); page = p;
+      clearTimeout(pageTimer);
+      pageTimer = setTimeout(() => { if (!ended) send(); }, Math.max(0, 3000 - (Date.now() - lastSent)));
+    },
+    setPageCount(n) { if (!ended) { pageCount = n; send(); } },
+    stop() { finish(false); }, // leaving this document (e.g. back to the data room)
+    currentPage: () => page,
+    pageCount: () => pageCount,
+  };
+}
+
+// ── Branding: the sender's accent colour and logo ──
+function applyBrand(brand) {
+  if (!brand) return;
+  if (brand.color) {
+    const st = document.documentElement.style;
+    st.setProperty('--brand', brand.color); st.setProperty('--brand-hover', brand.color); st.setProperty('--side-active', brand.color);
+    st.setProperty('--on-brand', '#ffffff');
+  }
+  if (brand.logo) {
+    const logo = document.querySelector('.vbar .logo');
+    const img = new Image();
+    img.alt = brand.name || '';
+    img.onload = () => { logo.innerHTML = ''; logo.appendChild(img); logo.classList.add('has-img'); };
+    img.src = brand.logo;
+  }
+}
+
+// ── Ask a question (about the page they're on); answers show up here and by email ──
+const qa = { s: null, timer: null, count: 0, answered: 0 };
+function setupQa(s) {
+  clearInterval(qa.timer);
+  qa.s = s;
+  document.getElementById('askBtn').hidden = !s;
+  if (!s) { document.getElementById('qaPanel').hidden = true; return; }
+  document.querySelector('#qaForm [name=email]').hidden = !!s.viewerEmail;
+  loadQuestions();
+  qa.timer = setInterval(loadQuestions, 30_000); // answers can arrive while they read
+}
+async function loadQuestions() {
+  if (!qa.s) return;
+  const r = await fetch(`/api/public/sessions/${qa.s.sessionId}/questions?key=${encodeURIComponent(qa.s.key)}`).catch(() => null);
+  if (!r || !r.ok) return;
+  drawQuestions(await r.json());
+}
+function drawQuestions(list) {
+  const answered = list.filter((q) => q.answer).length;
+  const btn = document.getElementById('askBtn');
+  const panelOpen = !document.getElementById('qaPanel').hidden;
+  if (answered > qa.answered && !panelOpen && qa.count) btn.querySelector('span').innerHTML = 'New answer <span class="dot"></span>';
+  qa.answered = answered; qa.count = list.length;
+  document.getElementById('qaItems').innerHTML = list.length ? list.map((q) => `<div class="qa-item">
+      <div class="q">${esc(q.body)}</div><div class="meta">You${q.page ? ` · page ${q.page}` : ''} · ${new Date(q.created_at).toLocaleString()}</div>
+      ${q.answer ? `<div class="a">${esc(q.answer)}</div><div class="meta">${esc(q.answered_by_name || meta.sharedBy)} · ${new Date(q.answered_at).toLocaleString()}</div>`
+        : '<div class="meta">Waiting for an answer…</div>'}</div>`).join('')
+    : `<div class="small muted">Questions go straight to ${esc(meta.sharedBy)}. You'll see the answer here${qa.s && qa.s.viewerEmail ? ' and by email' : ''}.</div>`;
+  const items = document.getElementById('qaItems'); items.scrollTop = items.scrollHeight;
+}
+document.getElementById('askBtn').onclick = () => {
+  const p = document.getElementById('qaPanel');
+  p.hidden = !p.hidden;
+  document.getElementById('askBtn').querySelector('span').textContent = 'Ask a question';
+  if (!p.hidden) {
+    const n = qa.s && qa.s.tracker.currentPage();
+    const many = qa.s && (qa.s.tracker.pageCount() || 0) > 1;
+    document.getElementById('qaPageWrap').hidden = !many;
+    document.getElementById('qaPageLabel').textContent = `About page ${n}`;
+    p.querySelector('textarea').focus();
+  }
+};
+document.getElementById('qaClose').onclick = () => { document.getElementById('qaPanel').hidden = true; };
+document.getElementById('qaForm').onsubmit = async (e) => {
+  e.preventDefault();
+  if (!qa.s) return;
+  const f = new FormData(e.target);
+  const page = f.get('aboutPage') && (qa.s.tracker.pageCount() || 0) > 1 ? qa.s.tracker.currentPage() : null;
+  const r = await fetch(`/api/public/sessions/${qa.s.sessionId}/questions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ key: qa.s.key, body: f.get('body'), page, email: f.get('email') || undefined }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { document.getElementById('qaErr').textContent = j.error || 'Could not send.'; return; }
+  document.getElementById('qaErr').textContent = '';
+  e.target.reset();
+  drawQuestions(j.questions);
+};
+
+// ── Screenshot protection (deterrent; a phone camera can't be stopped) ──
+let shieldReported = 0;
+function enableShield() {
+  document.body.classList.add('shield', 'protect');
+  const veil = (on) => document.body.classList.toggle('veiled', on);
+  window.addEventListener('blur', () => veil(true));
+  window.addEventListener('focus', () => veil(false));
+  document.addEventListener('visibilitychange', () => veil(document.visibilityState !== 'visible'));
+  document.addEventListener('pointerdown', () => veil(false), true);
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+  const isShot = (e) => e.key === 'PrintScreen'
+    || (e.metaKey && e.shiftKey && ['3', '4', '5', '#', '$', '%'].includes(e.key))   // macOS
+    || (e.metaKey && e.shiftKey && String(e.key).toLowerCase() === 's');              // Windows Snipping Tool
+  const onKey = (e) => {
+    if ((e.ctrlKey || e.metaKey) && String(e.key).toLowerCase() === 'p') { e.preventDefault(); return; } // no printing
+    if (!isShot(e)) return;
+    veil(true); setTimeout(() => veil(false), 1500);
+    try { navigator.clipboard && navigator.clipboard.writeText(''); } catch { /* not allowed */ }
+    const s = qaSessionForShield();
+    if (s && Date.now() - shieldReported > 3000) {
+      shieldReported = Date.now();
+      fetch(`/api/public/sessions/${s.sessionId}/screenshot`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: s.key }) }).catch(() => {});
+    }
+  };
+  window.addEventListener('keydown', onKey, true);
+  window.addEventListener('keyup', onKey, true);
+}
+// The open document's session (also used when questions are off).
+let shieldSession = null;
+const qaSessionForShield = () => shieldSession;
+
+// Coming back via the back/forward cache: start a fresh view session.
+window.addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });
+start();
+</script>
+</body>
+</html>

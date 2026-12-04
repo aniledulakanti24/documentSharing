@@ -1,0 +1,35 @@
+{
+  "name": "unifiedtree-documents",
+  "version": "2.0.0",
+  "description": "Document sharing with per-employee link tracking and view analytics",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "seed": "node scripts/seed.js",
+    "demo": "node src/server.js --demo",
+    "test": "node --test test/*.test.js",
+    "backup": "node scripts/backup.js",
+    "backup:check": "node scripts/restore.js --check",
+    "restore": "node scripts/restore.js",
+    "loadtest": "node scripts/loadtest.js",
+    "docker:smoke": "node scripts/docker-smoke.js",
+    "totals:check": "node scripts/totals.js",
+    "totals:rebuild": "node scripts/totals.js --rebuild"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "@node-saml/node-saml": "5.2.0",
+    "express": "^4.22.3",
+    "jose": "^6.2.18",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.6.1",
+    "pdfjs-dist": "^4.10.38"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "xml-crypto": "^6.4.0"
+  }
+}

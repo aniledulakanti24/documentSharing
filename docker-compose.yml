@@ -1,0 +1,21 @@
+# docker compose up -d
+# Put your settings in a .env file next to this one (see .env.example).
+services:
+  documents:
+    build: .
+    image: unifiedtree-documents
+    restart: unless-stopped
+    init: true                 # forwards stop signals and reaps child processes (LibreOffice)
+    stop_grace_period: 20s     # time to finish requests and close the database cleanly
+    logging:                   # keep logs from filling the disk
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    ports:
+      - "4000:4000"
+    env_file: .env
+    volumes:
+      - ut-data:/data
+volumes:
+  ut-data:

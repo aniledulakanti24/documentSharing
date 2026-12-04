@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Documents · Unifiedtree CRM</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+<script>try{var t=JSON.parse(localStorage.getItem('ut_theme')||'{}');if(t.mode==='light'||t.mode==='dark')document.documentElement.dataset.theme=t.mode;if(t.accent&&t.accent!=='teal')document.documentElement.dataset.accent=t.accent;}catch(e){}</script>
+</head>
+<body>
+<div class="print-head" id="printHead" aria-hidden="true"></div>
+<div class="shell" id="shell">
+  <aside class="side" aria-label="Main navigation">
+    <div class="side-brand">
+      <span class="logo" id="logo"></span>
+      <div><b>Unifiedtree CRM</b><span id="workspace"></span></div>
+    </div>
+    <nav class="side-nav" id="nav"></nav>
+    <div class="side-user">
+      <span class="avatar" id="meAvatar"></span>
+      <div class="grow"><b id="meName"></b><span id="meRole"></span></div>
+      <button id="logout" title="Sign out" aria-label="Sign out"></button>
+    </div>
+  </aside>
+  <div class="nav-backdrop" id="navBackdrop"></div>
+  <div class="main">
+    <header class="topbar">
+      <button class="btn ghost menu-btn" id="menuBtn" aria-label="Open menu"></button>
+      <div class="topbar-title grow" id="topTitle"></div>
+      <div class="grow"></div>
+      <button class="btn ghost search-btn" id="searchBtn" aria-label="Search (Ctrl+K)" title="Search everything (Ctrl+K)"></button>
+      <div class="theme-wrap">
+        <button class="btn ghost bell" id="themeBtn" aria-label="Colour theme" title="Colour theme" aria-haspopup="true" aria-expanded="false"></button>
+        <div class="card theme-menu" id="themeMenu" hidden></div>
+      </div>
+      <div class="bell-wrap">
+        <button class="btn ghost bell" id="bell" aria-label="Alerts" aria-haspopup="true" aria-expanded="false"><span class="bell-n" id="bellN" hidden></span></button>
+        <div class="card bell-menu" id="bellMenu" hidden></div>
+      </div>
+      <button class="btn primary" id="newShare"></button>
+    </header>
+    <main class="content" id="main"></main>
+  </div>
+</div>
+<div id="modalRoot"></div>
+<div id="searchRoot"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

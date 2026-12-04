@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Log in · Unifiedtree Documents</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+<script>try{var t=JSON.parse(localStorage.getItem('ut_theme')||'{}');if(t.mode==='light'||t.mode==='dark')document.documentElement.dataset.theme=t.mode;if(t.accent&&t.accent!=='teal')document.documentElement.dataset.accent=t.accent;}catch(e){}</script>
+</head>
+<body>
+<div class="auth">
+  <div class="auth-art">
+    <div class="side-brand"><span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M12 21V11"/><path d="M12 15c-4 0-6-2.5-6-6.5 3.5 0 6 2 6 6.5Z"/><path d="M12 12c0-4 2.5-6.5 6.5-6.5 0 4-2.5 6.5-6.5 6.5Z"/></svg></span><div><b>Unifiedtree CRM</b><span>Documents</span></div></div>
+    <h1>Know who opened your documents, and for how long.</h1>
+    <p>Share proposals, brochures and price lists with one link per customer. See views, live viewers and reading time on your dashboard.</p>
+    <div class="foot" id="artFoot"></div>
+  </div>
+  <div class="auth-form">
+    <div class="auth-box">
+      <div class="side-brand auth-mobile-brand"><span class="logo"><svg class="i" viewBox="0 0 24 24"><path d="M12 21V11"/><path d="M12 15c-4 0-6-2.5-6-6.5 3.5 0 6 2 6 6.5Z"/><path d="M12 12c0-4 2.5-6.5 6.5-6.5 0 4-2.5 6.5-6.5 6.5Z"/></svg></span><div><b>Unifiedtree CRM</b><span>Documents</span></div></div>
+      <div id="loginView">
+        <h2>Log in</h2>
+        <p class="muted" id="loginSub" style="margin-top:4px">Sign in with your work email.</p>
+        <div id="roles"></div>
+        <div class="divider" id="divider" hidden>or sign in with a password</div>
+        <form id="login">
+          <label class="field"><span>Email</span><input name="email" type="email" required autocomplete="username" placeholder="you@company.com"></label>
+          <label class="field" id="pwField"><span>Password</span><input name="password" type="password" required autocomplete="current-password"></label>
+          <div class="error" id="err"></div>
+          <button class="btn primary" id="pwBtn" style="width:100%;justify-content:center">Continue</button>
+          <button type="button" class="btn" id="ssoBtn" style="width:100%;justify-content:center;margin-top:8px" hidden>Sign in with SSO</button>
+        </form>
+        <p class="small muted">New company? <a href="#" id="toRegister">Create a workspace</a></p>
+        <div class="notice" id="demoNotice" hidden>Demo sign-in has no password check. Turn it off (unset DEMO_LOGIN) before storing real customer data.</div>
+      </div>
+      <form id="register" hidden>
+        <h2>Create a workspace</h2>
+        <p class="muted" style="margin-top:4px">You will be the workspace admin.</p>
+        <label class="field"><span>Company name</span><input name="orgName" required></label>
+        <label class="field"><span>Your name</span><input name="name" required></label>
+        <label class="field"><span>Email</span><input name="email" type="email" required></label>
+        <label class="field"><span>Password (8+ characters)</span><input name="password" type="password" minlength="8" required autocomplete="new-password"></label>
+        <div class="error" id="err2"></div>
+        <button class="btn primary" style="width:100%;justify-content:center">Create workspace</button>
+        <p class="small muted"><a href="#" id="toLogin">Back to log in</a></p>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const COLORS = ['#a23b72', '#0e7c66', '#3b6e8f', '#2f7d32', '#7a4fbf', '#b5541c', '#1d62b5', '#8a6d00', '#4c5a56'];
+  const avatar = (n) => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `<span class="avatar" style="background:${COLORS[h % COLORS.length]}">${esc(n.split(/\s+/).slice(0, 2).map((w) => w[0]).join('').toUpperCase())}</span>`; };
+  const ROLE = { admin: 'Admin', manager: 'Manager', sales: 'Sales Person' };
+  const WHAT = {
+    admin: 'Every share in the company, by team and by person. Users and teams.',
+    manager: "Your team's share links, viewers and reading time.",
+    sales: 'Your own share links: who opened them and for how long.',
+  };
+
+  async function post(url, body, errEl) {
+    errEl.textContent = '';
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { errEl.textContent = j.error || 'Something went wrong'; return; }
+    location.href = '/app';
+  }
+  $('login').onsubmit = async (e) => {
+    e.preventDefault();
+    const body = Object.fromEntries(new FormData(e.target));
+    $('err').textContent = '';
+    const r = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.ok) { location.href = '/app'; return; }
+    if (j.sso) return startSso(body.email);          // this company signs in with SSO
+    $('err').textContent = j.error || 'Something went wrong';
+  };
+
+  // Single sign-on: shown when the email's company uses it; required when the company enforces it.
+  async function startSso(mail) {
+    $('err').textContent = '';
+    const r = await fetch('/api/auth/sso/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: mail }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { $('err').textContent = j.error || 'Single sign-on is not available'; return; }
+    location.href = j.url;
+  }
+  const emailInput = $('login').querySelector('[name=email]');
+  let ssoTimer;
+  emailInput.addEventListener('input', () => {
+    clearTimeout(ssoTimer);
+    ssoTimer = setTimeout(async () => {
+      const v = emailInput.value.trim();
+      const c = v.includes('@') ? await fetch(`/api/auth/sso/check?email=${encodeURIComponent(v)}`).then((r) => r.json()).catch(() => ({})) : {};
+      $('ssoBtn').hidden = !c.sso;
+      $('pwField').hidden = !!c.enforced; $('pwBtn').hidden = !!c.enforced;
+      $('pwField').querySelector('input').required = !c.enforced;
+    }, 350);
+  });
+  $('ssoBtn').onclick = () => startSso(emailInput.value.trim());
+  const ssoErr = new URLSearchParams(location.search).get('sso_error');
+  if (ssoErr) $('err').textContent = `Single sign-on: ${ssoErr}`;
+  $('register').onsubmit = (e) => { e.preventDefault(); post('/api/auth/register-org', Object.fromEntries(new FormData(e.target)), $('err2')); };
+  $('toRegister').onclick = (e) => { e.preventDefault(); $('loginView').hidden = true; $('register').hidden = false; };
+  $('toLogin').onclick = (e) => { e.preventDefault(); $('loginView').hidden = false; $('register').hidden = true; };
+
+  // Demo mode: one card per role, like the Unifiedtree CRM sign-in.
+  fetch('/api/auth/demo-users').then((r) => r.json()).then((users) => {
+    if (!users.length) return;
+    const pick = ['admin', 'manager', 'sales'].map((r) => users.find((u) => u.role === r)).filter(Boolean);
+    $('loginSub').textContent = 'Choose a role to see how the dashboard changes for each person.';
+    $('roles').innerHTML = pick.map((u) => `<button type="button" class="role-card" data-email="${esc(u.email)}">${avatar(u.name)}
+      <span class="grow"><b>${ROLE[u.role]}</b> <span class="muted small">· ${esc(u.name)}${u.team_name ? `, ${esc(u.team_name)}` : ''}</span><small>${WHAT[u.role]}</small></span><span aria-hidden="true">→</span></button>`).join('');
+    $('roles').onclick = (e) => { const b = e.target.closest('[data-email]'); if (b) post('/api/auth/demo-login', { email: b.dataset.email }, $('err')); };
+    $('divider').hidden = false; $('demoNotice').hidden = false;
+    $('artFoot').textContent = 'Demo workspace with sample data';
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
