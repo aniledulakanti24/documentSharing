@@ -2,6 +2,8 @@
 
 A document sharing and view-tracking module built to slot into [Unifiedtree CRM](https://aniledulakanti24.github.io/unifiedtree-CRM/). It uses the same roles, teams, sidebar, colours and page layout as the CRM.
 
+**Live demo:** https://aniledulakanti24.github.io/documentSharing/ (pick Admin, Manager or Sales). It runs entirely in the browser on recorded sample data, so every page, card and drill-down works, but nothing is saved, and real share links, live tracking and emails need the server (`npm run demo`). The demo is rebuilt by `npm run build:demo` and published by `.github/workflows/pages.yml` on every push to `master`.
+
 The company uploads documents to a shared library. Anyone can create **share links** (one per customer contact) and send them out. Each link records:
 
 - **Views**: how many times the link was opened

@@ -14,7 +14,8 @@
     "loadtest": "node scripts/loadtest.js",
     "docker:smoke": "node scripts/docker-smoke.js",
     "totals:check": "node scripts/totals.js",
-    "totals:rebuild": "node scripts/totals.js --rebuild"
+    "totals:rebuild": "node scripts/totals.js --rebuild",
+    "build:demo": "node scripts/build-demo.js"
   },
   "type": "commonjs",
   "dependencies": {
